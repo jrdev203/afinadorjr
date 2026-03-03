@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Plataforma Vocal Profissional v3.4</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --card: #1e293b;
+            --accent: #22c55e;
+            --warning: #fbbf24;
+            --danger: #ef4444;
+            --info: #3b82f6;
+            --text: #f8fafc;
+        }
+        body { margin:0; font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+        .container { max-width: 900px; margin: auto; padding: 20px; }
+        .card { background: var(--card); padding: 25px; border-radius: 16px; margin-bottom: 20px; border: 1px solid #334155; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
+        h2, h3 { margin-top: 0; color: var(--accent); }
+        
+        input, select, button { width: 100%; padding: 12px; margin-top: 10px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: white; font-size: 1rem; box-sizing: border-box; }
+        button { background: var(--accent); border: none; font-weight: bold; color: white; cursor: pointer; transition: transform 0.1s, filter 0.2s; }
+        button:hover { filter: brightness(1.1); }
+        button:active { transform: scale(0.98); }
+        button.secondary { background: #475569; }
+        button.danger { background: var(--danger); }
+        button.info { background: var(--info); }
+
+        .note-display { font-size: 4rem; text-align: center; font-weight: 800; color: var(--accent); margin: 10px 0; }
+        .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; text-align: center; font-size: 0.9rem; color: #94a3b8; }
+        
+        .meter { height: 12px; background: #0f172a; border-radius: 10px; margin: 20px 0; position: relative; overflow: hidden; }
+        .pointer { height: 100%; width: 15px; background: var(--accent); position: absolute; left: 50%; transform: translateX(-50%); transition: left 0.15s ease-out; }
+
+        .vocalize-list { max-height: 300px; overflow-y: auto; border: 1px solid #334155; border-radius: 8px; margin-top: 15px; }
+        .vocalize-item { display: flex; justify-content: space-between; align-items: center; padding: 12px; border-bottom: 1px solid #334155; }
+        .vocalize-item button { width: auto; margin: 0; padding: 6px 15px; }
+
+        .range-box { display: flex; justify-content: space-around; background: #0f172a; padding: 15px; border-radius: 8px; margin-top: 10px; text-align: center; }
+        .range-val { font-size: 1.5rem; font-weight: bold; color: var(--info); }
+
+        .hidden { display: none; }
+        ul { padding: 0; list-style: none; }
+        li { padding: 10px; border-bottom: 1px solid #334155; font-size: 0.9rem; }
+        .score-tag { float: right; font-weight: bold; color: var(--accent); }
+        label { font-size: 0.85rem; color: #94a3b8; margin-top: 10px; display: block; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="loginScreen" class="card">
+        <h2>Acesso Vocal Pro</h2>
+        <input id="userInput" placeholder="Nome de usuário">
+        <input id="passInput" type="password" placeholder="Senha">
+        <button onclick="auth.login()">Entrar (ou Enter)</button>
+        <button class="secondary" onclick="auth.register()">Cadastrar Novo Usuário</button>
+        <hr style="border:0; border-top:1px solid #334155; margin: 20px 0;">
+        <input id="masterInput" type="password" placeholder="Senha Master">
+        <button class="secondary" onclick="auth.setupAdmin()">Gerar Admin Padrão</button>
+    </div>
+
+    <div id="app" class="hidden">
+        <div style="display:flex; justify-content:space-between; margin-bottom:10px">
+            <h2 id="userGreeting">Olá!</h2>
+            <button class="secondary" style="width:auto; margin:0; padding: 5px 15px" onclick="auth.logout()">Sair</button>
+        </div>
+
+        <div class="card" style="border-left: 5px solid var(--info);">
+            <h3>🔍 Testador de Extensão</h3>
+            <div class="range-box">
+                <div><small>Grave</small><div id="minNote" class="range-val">--</div></div>
+                <div><small>Atual</small><div id="liveNote" class="range-val" style="color:white">--</div></div>
+                <div><small>Agudo</small><div id="maxNote" class="range-val">--</div></div>
+            </div>
+            <div id="vocalType" style="text-align: center; margin-top: 15px; font-weight: bold; color: var(--warning);">Aguardando teste...</div>
+            <button id="btnTestRange" class="info" onclick="rangeTester.toggle()">Iniciar Teste</button>
+        </div>
+
+        <div class="card">
+            <div class="note-display" id="currNoteName">--</div>
+            <div class="stats">
+                <div id="targetLabel">Alvo: --</div>
+                <div id="centsLabel">Desvio: 0c</div>
+                <div id="timerLabel">Tempo: 60s</div>
+                <div id="scoreLabel">Pontos: 0</div>
+            </div>
+            <div class="meter"><div id="pointer" class="pointer"></div></div>
+        </div>
+
+        <div class="card">
+            <h3>Treinamento Vocal</h3>
+            
+            <label>Ajuste para sua Voz (Oitava):</label>
+            <select id="rangeSelect" onchange="CONFIG.BASE_MIDI = parseInt(this.value)">
+                <option value="48">Grave (Homens / Baixos)</option>
+                <option value="55" selected>Médio (Barítonos / Contraltos)</option>
+                <option value="60">Agudo (Tenores / Sopranos)</option>
+            </select>
+
+            <label>Selecione o Módulo:</label>
+            <select id="levelSelect" onchange="ui.renderExercises()"></select>
+            <div id="exerciseContainer" class="vocalize-list"></div>
+        </div>
+
+        <div class="card">
+            <h3>Progresso</h3>
+            <div id="historyList"></div>
+            <button class="danger" style="margin-top:20px" onclick="auth.deleteAccount()">Excluir Minha Conta</button>
+        </div>
+    </div>
+</div>
+
+<script>
+// Variável BASE_MIDI agora é dinâmica
+const CONFIG = { MASTER_KEY: "Admin@123", DURATION: 60, BASE_MIDI: 55 };
+
+const security = { 
+    hash: (str) => btoa(encodeURIComponent(str)),
+    getUser: () => sessionStorage.getItem("activeUser")
+};
+
+const db = {
+    saveUsers: (data) => localStorage.setItem("vocal_users", JSON.stringify(data)),
+    getUsers: () => JSON.parse(localStorage.getItem("vocal_users") || "{}"),
+    saveProgress: (user, entry) => {
+        let prog = JSON.parse(localStorage.getItem("vocal_prog") || "{}");
+        if (!prog[user]) prog[user] = [];
+        prog[user].unshift(entry);
+        localStorage.setItem("vocal_prog", JSON.stringify(prog));
+    },
+    getProgress: (user) => JSON.parse(localStorage.getItem("vocal_prog") || "{}")[user] || []
+};
+
+const auth = {
+    register: () => {
+        const u = userInput.value.trim(), p = passInput.value.trim();
+        if(u.length < 3) return alert("Usuário muito curto");
+        let users = db.getUsers();
+        if(users[u]) return alert("Usuário já existe");
+        users[u] = { pass: security.hash(p) };
+        db.saveUsers(users); alert("Cadastrado!");
+    },
+    login: () => {
+        const u = userInput.value.trim(), p = passInput.value.trim();
+        if(db.getUsers()[u]?.pass === security.hash(p)) {
+            sessionStorage.setItem("activeUser", u); ui.showApp();
+        } else alert("Dados incorretos");
+    },
+    setupAdmin: () => {
+        if(masterInput.value === CONFIG.MASTER_KEY) {
+            let u = db.getUsers(); u["admin"] = { pass: security.hash("admin") };
+            db.saveUsers(u); alert("Admin criado (admin/admin)");
+        }
+    },
+    logout: () => { sessionStorage.clear(); location.reload(); },
+    deleteAccount: () => {
+        const u = security.getUser();
+        if(u === "admin") return;
+        if(confirm("Excluir conta?")) {
+            let us = db.getUsers(); delete us[u]; db.saveUsers(us); auth.logout();
+        }
+    }
+};
+
+document.getElementById("passInput").addEventListener("keypress", (e) => { if (e.key === "Enter") auth.login(); });
+
+let audio = {
+    ctx: null, analyser: null,
+    async init() {
+        if(!this.ctx) {
+            this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+            this.analyser = this.ctx.createAnalyser();
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            this.ctx.createMediaStreamSource(stream).connect(this.analyser);
+        }
+    },
+    getPitch() {
+        const buf = new Float32Array(2048); this.analyser.getFloatTimeDomainData(buf);
+        let bestR = 0, bestL = -1;
+        for (let i = 80; i < 1000; i++) {
+            let r = 0; for (let j = 0; j < buf.length - i; j++) r += buf[j] * buf[j + i];
+            if (r > bestR) { bestR = r; bestL = i; }
+        }
+        return bestL > 0 ? this.ctx.sampleRate / bestL : 0;
+    }
+};
+
+const rangeTester = {
+    active: false, minMidi: 127, maxMidi: 0,
+    toggle() {
+        if(!this.active) {
+            audio.init().then(() => {
+                this.active = true; this.minMidi = 127; this.maxMidi = 0;
+                document.getElementById("btnTestRange").innerText = "Parar";
+                this.loop();
+            });
+        } else {
+            this.active = false; document.getElementById("btnTestRange").innerText = "Iniciar";
+            this.classify();
+        }
+    },
+    loop() {
+        if(!this.active) return;
+        const p = audio.getPitch();
+        if(p > 60) {
+            const midi = Math.round(12 * Math.log2(p / 440) + 69);
+            if(midi < this.minMidi) this.minMidi = midi;
+            if(midi > this.maxMidi) this.maxMidi = midi;
+            document.getElementById("liveNote").innerText = ui.midiToName(midi);
+            document.getElementById("minNote").innerText = ui.midiToName(this.minMidi);
+            document.getElementById("maxNote").innerText = ui.midiToName(this.maxMidi);
+        }
+        requestAnimationFrame(() => this.loop());
+    },
+    classify() {
+        const max = this.maxMidi;
+        let res = (max < 53) ? "Baixo" : (max < 60) ? "Barítono" : (max < 68) ? "Tenor" : (max < 74) ? "Contralto" : (max < 83) ? "Mezzo" : "Soprano";
+        document.getElementById("vocalType").innerText = "Resultado: " + res;
+    }
+};
+
+let engine = {
+    currentFreq: 0, step: 0, points: 0, total: 0, pattern: [],
+    start(patternStr, name, level) {
+        audio.init().then(() => {
+            this.pattern = patternStr.split("-").map(n => CONFIG.BASE_MIDI + parseInt(n) - 1);
+            this.step = 0; this.points = 0; this.total = 0; audio.isPracticing = true;
+            let time = CONFIG.DURATION;
+            const t = setInterval(() => {
+                time--; document.getElementById("timerLabel").innerText = `Tempo: ${time}s`;
+                if(time <= 0) { clearInterval(t); this.stop(name, level); }
+            }, 1000);
+            this.nextStep(); this.loop();
+        });
+    },
+    nextStep() {
+        const midi = this.pattern[this.step];
+        this.currentFreq = 440 * Math.pow(2, (midi - 69) / 12);
+        ui.updateTarget(midi);
+        const o = audio.ctx.createOscillator(); const g = audio.ctx.createGain();
+        o.frequency.value = this.currentFreq; g.gain.value = 0.2;
+        g.gain.exponentialRampToValueAtTime(0.01, audio.ctx.currentTime + 0.8);
+        o.connect(g).connect(audio.ctx.destination); o.start(); o.stop(audio.ctx.currentTime + 0.8);
+    },
+    stop(name, level) {
+        audio.isPracticing = false;
+        const score = Math.round((this.points / (this.total || 1)) * 100);
+        db.saveProgress(security.getUser(), { date: new Date().toLocaleDateString(), exercise: name, score: score });
+        ui.renderHistory(); alert("Fim! Pontos: " + score + "%");
+    },
+    loop() {
+        if(!audio.isPracticing) return;
+        const p = audio.getPitch();
+        if(p > 50) {
+            this.total++;
+            const cents = 1200 * Math.log2(p / this.currentFreq);
+            ui.updateUI(cents);
+            
+            // AJUSTE DE TOLERÂNCIA: Agora 40 cents (mais fácil)
+            if(Math.abs(cents) < 40) {
+                this.points++; this.step = (this.step + 1) % this.pattern.length;
+                // AJUSTE DE TEMPO: 600ms de espera para respirar
+                setTimeout(() => this.nextStep(), 600);
+            }
+        }
+        requestAnimationFrame(() => this.loop());
+    }
+};
+
+const ui = {
+    exercises: [],
+    midiToName: (m) => (m < 0 || m > 127) ? "--" : ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"][m % 12] + (Math.floor(m/12)-1),
+    init() {
+        const levels = ["Básico", "Intermediário", "Avançado"];
+        const pMap = { "Básico": "1-2-3-2-1", "Intermediário": "1-3-5-8-5-3-1", "Avançado": "1-3-5-8-10-12-10-8-5-3-1" };
+        levels.forEach((lvl, idx) => {
+            let start = (idx * 70) + 1;
+            for(let i=0; i<70; i++) this.exercises.push({ level: lvl, id: start + i, vowel: ["Ma","Me","Mi","Mo","Mu"][i%5], pattern: pMap[lvl] });
+            const o = document.createElement("option"); o.value = lvl; o.textContent = lvl; levelSelect.appendChild(o);
+        });
+        if(security.getUser()) this.showApp();
+    },
+    showApp() {
+        document.getElementById("loginScreen").classList.add("hidden");
+        document.getElementById("app").classList.remove("hidden");
+        document.getElementById("userGreeting").innerText = `Olá, ${security.getUser()}`;
+        this.renderExercises(); this.renderHistory();
+    },
+    renderExercises() {
+        const cont = document.getElementById("exerciseContainer"); cont.innerHTML = "";
+        this.exercises.filter(e => e.level === levelSelect.value).forEach(e => {
+            const d = document.createElement("div"); d.className = "vocalize-item";
+            d.innerHTML = `<span><strong>Ex. ${e.id}</strong> (${e.vowel})</span><button onclick="engine.start('${e.pattern}', 'Ex. ${e.id}', '${e.level}')">▶</button>`;
+            cont.appendChild(d);
+        });
+    },
+    renderHistory() {
+        const h = document.getElementById("historyList"); h.innerHTML = "";
+        db.getProgress(security.getUser()).slice(0, 5).forEach(i => h.innerHTML += `<li>${i.date} - ${i.exercise} <span class="score-tag">${i.score}%</span></li>`);
+    },
+    updateTarget(m) {
+        document.getElementById("currNoteName").innerText = this.midiToName(m);
+        document.getElementById("targetLabel").innerText = "Alvo: " + this.midiToName(m);
+    },
+    updateUI(c) {
+        document.getElementById("centsLabel").innerText = `Afinador: ${Math.round(c)}c`;
+        const p = document.getElementById("pointer"); p.style.left = `${50 + (c / 2)}%`;
+        p.style.background = Math.abs(c) < 40 ? "var(--accent)" : "var(--danger)";
+    }
+};
+
+window.onload = () => ui.init();
+</script>
+</body>
+</html>
